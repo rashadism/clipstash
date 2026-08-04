@@ -2,7 +2,7 @@
 
 A snippet-sharing app (multi-file clips, markdown rendering) used to demo OpenChoreo's resource provisioning and dependency injection. Single Go binary with an embedded UI, backed by Postgres.
 
-The interesting part is [`workload.yaml`](workload.yaml): the app's only link to the database is a dependency on a Resource named `clipstash-postgres`. OpenChoreo injects `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` at deploy time — no connection config, no secrets in the repo.
+The interesting part is [`workload.yaml`](workload.yaml): the app's only link to the database is a dependency on a Resource named `clipstash-postgres`. OpenChoreo injects a ready-to-use `DATABASE_URL` at deploy time — no connection config, no secrets in the repo.
 
 ## Demo flow (portal UI)
 
@@ -40,8 +40,8 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
      ('Go HTTP server', 'Minimal net/http example');
 
    INSERT INTO files (clip_id, filename, content) VALUES
-     (1, 'README.md', E'# Hello from Postgres 👋\n\nThis clip lives in a **managed Postgres Resource** provisioned by OpenChoreo.\n\n- The schema was created through the web portal (Adminer)\n- The app got its connection details **injected automatically**\n- No credentials appear anywhere in the app''s manifests\n\n```yaml\ndependencies:\n  resources:\n    - ref: clipstash-postgres\n      envBindings:\n        host: DB_HOST\n        password: DB_PASSWORD\n```\n\n> Edit this row in Adminer and refresh — the change shows up instantly.'),
-     (2, 'pods.sh', E'kubectl get pods -A --sort-by=.metadata.creationTimestamp\nkubectl logs -f deploy/my-app --tail=100\nkubectl exec -it deploy/my-app -- env | grep DB_'),
+     (1, 'README.md', E'# Hello from Postgres 👋\n\nThis clip lives in a **managed Postgres Resource** provisioned by OpenChoreo.\n\n- The schema was created through the web portal (Adminer)\n- The app got its connection details **injected automatically**\n- No credentials appear anywhere in the app''s manifests\n\n```yaml\ndependencies:\n  resources:\n    - ref: clipstash-postgres\n      envBindings:\n        url: DATABASE_URL\n```\n\n> Edit this row in Adminer and refresh — the change shows up instantly.'),
+     (2, 'pods.sh', E'kubectl get pods -A --sort-by=.metadata.creationTimestamp\nkubectl logs -f deploy/my-app --tail=100\nkubectl exec -it deploy/my-app -- env | grep DATABASE_URL'),
      (2, 'notes.md', E'## Debugging flow\n\n1. `kubectl get releasebinding`\n2. Check `status.conditions`\n3. Look at pod logs'),
      (3, 'main.go', E'package main\n\nimport "net/http"\n\nfunc main() {\n\thttp.ListenAndServe(":8080", nil)\n}');
    ````
@@ -75,13 +75,9 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
    - Resource dependency:
      - Resource: `clipstash-postgres`
      - Env bindings (output → env var):
-       - `host` → `DB_HOST`
-       - `port` → `DB_PORT`
-       - `username` → `DB_USER`
-       - `password` → `DB_PASSWORD`
-       - `database` → `DB_NAME`
+       - `url` → `DATABASE_URL`
 
-   Leave command, arguments, env vars, and file mounts empty — the image's entrypoint runs the app, and the `DB_*` values come from the bindings above.
+   Leave command, arguments, env vars, and file mounts empty — the image's entrypoint runs the app, and `DATABASE_URL` comes from the binding above.
 
    </details>
 5. **Open the app** — hit the component's endpoint URL. The seeded clips are there; `README.md` renders as markdown. Add a row in Adminer, refresh, it's live.
@@ -89,7 +85,7 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
 Optional punchline: print the app container's environment to show the injected connection details — credentials that appear nowhere in the repo or the portal forms:
 
 ```bash
-kubectl exec -n <cell-namespace> deploy/clipstash -- env | grep DB_
+kubectl exec -n <cell-namespace> deploy/clipstash -- env | grep DATABASE_URL
 ```
 
 ## Notes
@@ -101,6 +97,6 @@ kubectl exec -n <cell-namespace> deploy/clipstash -- env | grep DB_
 ## Local dev
 
 ```bash
-export DB_HOST=... DB_PORT=5432 DB_USER=... DB_PASSWORD=... DB_NAME=clips
+export DATABASE_URL=postgres://user:pass@localhost:5432/clips?sslmode=disable
 go run .
 ```

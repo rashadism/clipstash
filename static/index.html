@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipstash</title>
+<style>
+  :root { --border: #d0d7de; --muted: #57606a; --bg: #f6f8fa; --accent: #0969da; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1f2328; }
+  header { padding: 12px 24px; background: #24292f; color: #fff; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header button { margin-left: auto; background: #2da44e; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px; font-size: 13px; cursor: pointer; }
+  .layout { display: flex; min-height: calc(100vh - 48px); }
+  aside { width: 280px; border-right: 1px solid var(--border); padding: 16px 0; flex-shrink: 0; }
+  aside .item { padding: 10px 20px; cursor: pointer; border-left: 3px solid transparent; }
+  aside .item:hover { background: var(--bg); }
+  aside .item.active { border-left-color: var(--accent); background: var(--bg); }
+  aside .item .t { font-weight: 600; font-size: 14px; color: var(--accent); }
+  aside .item .m { font-size: 12px; color: var(--muted); }
+  main { flex: 1; padding: 24px 32px; max-width: 980px; }
+  .clip-head h2 { margin: 0 0 4px; font-size: 20px; }
+  .clip-head p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  .file { border: 1px solid var(--border); border-radius: 6px; margin-bottom: 20px; overflow: hidden; }
+  .file-name { background: var(--bg); border-bottom: 1px solid var(--border); padding: 8px 14px; font-family: ui-monospace, monospace; font-size: 13px; font-weight: 600; }
+  .file-body { padding: 16px; overflow-x: auto; }
+  .file-body pre.raw { margin: 0; font-family: ui-monospace, monospace; font-size: 13px; line-height: 1.5; }
+  .md { font-size: 15px; line-height: 1.6; }
+  .md h1, .md h2, .md h3 { border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .md code { background: var(--bg); border-radius: 4px; padding: 2px 5px; font-size: 85%; font-family: ui-monospace, monospace; }
+  .md pre { background: var(--bg); border-radius: 6px; padding: 14px; overflow-x: auto; }
+  .md pre code { background: none; padding: 0; }
+  .md blockquote { border-left: 4px solid var(--border); margin-left: 0; padding-left: 14px; color: var(--muted); }
+  .empty { color: var(--muted); padding: 60px; text-align: center; }
+  dialog { border: 1px solid var(--border); border-radius: 8px; padding: 20px; width: 620px; max-width: 90vw; }
+  dialog input, dialog textarea { width: 100%; margin-bottom: 10px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+  dialog textarea { font-family: ui-monospace, monospace; font-size: 13px; min-height: 110px; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; }
+  dialog button { border-radius: 6px; padding: 6px 14px; font-size: 13px; cursor: pointer; border: 1px solid var(--border); background: #fff; }
+  dialog button.primary { background: #2da44e; color: #fff; border: 0; }
+  dialog .addfile { margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<header><h1>⚡ Clipstash — powered by OpenChoreo</h1><button onclick="openNew()">New clip</button></header>
+<div class="layout">
+  <aside id="list"></aside>
+  <main id="view"><div class="empty">Select a clip</div></main>
+</div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">New clip</h3>
+  <input id="f-title" placeholder="Title">
+  <input id="f-desc" placeholder="Description (optional)">
+  <div id="f-files"></div>
+  <button class="addfile" onclick="addFileRow()">+ Add file</button>
+  <div class="row">
+    <button onclick="dlg.close()">Cancel</button>
+    <button class="primary" onclick="createClipstash()">Create</button>
+  </div>
+</dialog>
+
+<script>
+const list = document.getElementById('list'), view = document.getElementById('view'), dlg = document.getElementById('dlg');
+let current = null;
+
+async function load(selectId) {
+  const clips = await (await fetch('api/clips')).json();
+  list.innerHTML = '';
+  for (const g of clips) {
+    const d = document.createElement('div');
+    d.className = 'item' + (g.id === selectId ? ' active' : '');
+    d.innerHTML = `<div class="t"></div><div class="m"></div>`;
+    d.querySelector('.t').textContent = g.title;
+    d.querySelector('.m').textContent = `${g.fileCount} file${g.fileCount === 1 ? '' : 's'} · ${new Date(g.createdAt).toLocaleDateString()}`;
+    d.onclick = () => show(g.id);
+    list.appendChild(d);
+  }
+  if (selectId) show(selectId); else if (clips.length) show(clips[0].id);
+}
+
+async function show(id) {
+  current = id;
+  [...list.children].forEach(el => el.classList.remove('active'));
+  const g = await (await fetch('api/clips/' + id)).json();
+  const idx = [...list.children].findIndex(el => el.querySelector('.t').textContent === g.title);
+  if (idx >= 0) list.children[idx].classList.add('active');
+  view.innerHTML = `<div class="clip-head"><h2></h2><p></p></div>`;
+  view.querySelector('h2').textContent = g.title;
+  view.querySelector('p').textContent = g.description || '';
+  for (const f of g.files) {
+    const box = document.createElement('div');
+    box.className = 'file';
+    const name = document.createElement('div');
+    name.className = 'file-name';
+    name.textContent = f.filename;
+    const body = document.createElement('div');
+    body.className = 'file-body';
+    if (/\.(md|markdown)$/i.test(f.filename)) {
+      const md = document.createElement('div');
+      md.className = 'md';
+      md.innerHTML = renderMarkdown(f.content);
+      body.appendChild(md);
+    } else {
+      const pre = document.createElement('pre');
+      pre.className = 'raw';
+      pre.textContent = f.content;
+      body.appendChild(pre);
+    }
+    box.append(name, body);
+    view.appendChild(box);
+  }
+}
+
+// minimal markdown: headings, fences, inline code, bold/italic, links, lists, quotes
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function inline(s) {
+  return esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+function renderMarkdown(src) {
+  const lines = src.split(/\r?\n/), out = [];
+  let inFence = false, fence = [], listType = null, para = [];
+  const flushPara = () => { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
+  const flushList = () => { if (listType) { out.push('</' + listType + '>'); listType = null; } };
+  for (const line of lines) {
+    if (/^```/.test(line)) {
+      flushPara(); flushList();
+      if (inFence) { out.push('<pre><code>' + esc(fence.join('\n')) + '</code></pre>'); fence = []; }
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) { fence.push(line); continue; }
+    let m;
+    if ((m = line.match(/^(#{1,6})\s+(.*)/))) { flushPara(); flushList(); out.push(`<h${m[1].length}>` + inline(m[2]) + `</h${m[1].length}>`); }
+    else if ((m = line.match(/^>\s?(.*)/))) { flushPara(); flushList(); out.push('<blockquote><p>' + inline(m[1]) + '</p></blockquote>'); }
+    else if ((m = line.match(/^[-*]\s+(.*)/))) { flushPara(); if (listType !== 'ul') { flushList(); out.push('<ul>'); listType = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+    else if ((m = line.match(/^\d+\.\s+(.*)/))) { flushPara(); if (listType !== 'ol') { flushList(); out.push('<ol>'); listType = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
+    else if (!line.trim()) { flushPara(); flushList(); }
+    else para.push(line);
+  }
+  if (inFence && fence.length) out.push('<pre><code>' + esc(fence.join('\n')) + '</code></pre>');
+  flushPara(); flushList();
+  return out.join('\n');
+}
+
+function addFileRow(filename = '', content = '') {
+  const d = document.createElement('div');
+  d.innerHTML = `<input class="fn" placeholder="filename (e.g. notes.md)"><textarea class="fc" placeholder="content"></textarea>`;
+  d.querySelector('.fn').value = filename;
+  d.querySelector('.fc').value = content;
+  document.getElementById('f-files').appendChild(d);
+}
+
+function openNew() {
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-files').innerHTML = '';
+  addFileRow();
+  dlg.showModal();
+}
+
+async function createClipstash() {
+  const files = [...document.querySelectorAll('#f-files > div')].map(d => ({
+    filename: d.querySelector('.fn').value.trim(),
+    content: d.querySelector('.fc').value,
+  })).filter(f => f.filename);
+  const title = document.getElementById('f-title').value.trim();
+  if (!title || !files.length) { alert('Title and at least one file are required'); return; }
+  const res = await fetch('api/clips', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, description: document.getElementById('f-desc').value.trim(), files }),
+  });
+  if (!res.ok) { alert(await res.text()); return; }
+  dlg.close();
+  load((await res.json()).id);
+}
+
+load();
+</script>
+</body>
+</html>

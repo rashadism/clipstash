@@ -10,7 +10,8 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
 2. **Create the database** — add a Resource:
    - Type: `postgres`
    - Name: `clipstash-postgres`
-   - Parameter `database`: `clips`
+   - Parameters:
+     - `database`: `clips`
 
    Deploy it to development with `adminEnabled: true`.
 3. **Seed it** — click the **admin URL** on the resource (Adminer, password `demo`), open *SQL command*, paste [`seed.sql`](seed.sql). Creates the tables, grants the app user, inserts sample clips.

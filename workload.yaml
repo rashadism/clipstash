@@ -1,0 +1,19 @@
+# OpenChoreo Workload Descriptor
+apiVersion: openchoreo.dev/v1alpha1
+metadata:
+  name: clipstash
+endpoints:
+  - name: http
+    type: HTTP
+    port: 8080
+    visibility:
+      - external
+dependencies:
+  resources:
+    - ref: clipstash-postgres
+      envBindings:
+        host: DB_HOST
+        port: DB_PORT
+        username: DB_USER
+        password: DB_PASSWORD
+        database: DB_NAME

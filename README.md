@@ -45,20 +45,45 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
      (2, 'notes.md', E'## Debugging flow\n\n1. `kubectl get releasebinding`\n2. Check `status.conditions`\n3. Look at pod logs'),
      (3, 'main.go', E'package main\n\nimport "net/http"\n\nfunc main() {\n\thttp.ListenAndServe(":8080", nil)\n}');
    ````
-4. **Create the component** — new component in the project, built from source:
-   - Component type: `web-application`
+4. **Create the component** — new component of type `web-application` in the project, via either path:
+
+   <details>
+   <summary><b>From source</b> (OpenChoreo builds the image)</summary>
+
    - Repository: `https://github.com/rashadism/clipstash`
    - Branch: `main`
    - Workflow: Dockerfile builder
    - Build context: `/`
    - Dockerfile path: `/Dockerfile`
 
-   OpenChoreo builds the image and picks up `workload.yaml`, including the database dependency.
+   The build picks up [`workload.yaml`](workload.yaml) from the repo — endpoint and database dependency included. In *Configure & Deploy*, the image is pre-filled from the build; leave command, arguments, env vars, and file mounts empty.
 
-   *Alternative (no build):* create the component **from image** instead, using the pre-built multi-arch image:
+   </details>
+
+   <details>
+   <summary><b>From image</b> (no build, pre-built multi-arch image)</summary>
+
    - Image: `rashadxyz/clipstash:latest` (or `rashadxyz/clipstash:v0.1.0`)
 
-   With this path `workload.yaml` isn't read from the repo, so declare the endpoint (HTTP, port 8080, external) and the `clipstash-postgres` dependency with its env bindings on the Workload yourself.
+   `workload.yaml` isn't read on this path, so configure the workload in the UI:
+
+   - Endpoint:
+     - Name: `http`
+     - Type: `HTTP`
+     - Port: `8080`
+     - Visibility: `external`
+   - Resource dependency:
+     - Resource: `clipstash-postgres`
+     - Env bindings (output → env var):
+       - `host` → `DB_HOST`
+       - `port` → `DB_PORT`
+       - `username` → `DB_USER`
+       - `password` → `DB_PASSWORD`
+       - `database` → `DB_NAME`
+
+   Leave command, arguments, env vars, and file mounts empty — the image's entrypoint runs the app, and the `DB_*` values come from the bindings above.
+
+   </details>
 5. **Open the app** — hit the component's endpoint URL. The seeded clips are there; `README.md` renders as markdown. Add a row in Adminer, refresh, it's live.
 
 Optional punchline: print the app container's environment to show the injected connection details — credentials that appear nowhere in the repo or the portal forms:

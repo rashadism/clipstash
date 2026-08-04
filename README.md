@@ -23,6 +23,11 @@ The interesting part is [`workload.yaml`](workload.yaml): the app's only link to
    - Dockerfile path: `/Dockerfile`
 
    OpenChoreo builds the image and picks up `workload.yaml`, including the database dependency.
+
+   *Alternative (no build):* create the component **from image** instead, using the pre-built multi-arch image:
+   - Image: `rashadxyz/clipstash:latest` (or `rashadxyz/clipstash:v0.1.0`)
+
+   With this path `workload.yaml` isn't read from the repo, so declare the endpoint (HTTP, port 8080, external) and the `clipstash-postgres` dependency with its env bindings on the Workload yourself.
 5. **Open the app** — hit the component's endpoint URL. The seeded clips are there; `README.md` renders as markdown. Add a row in Adminer, refresh, it's live.
 
 Optional punchline: print the app container's environment to show the injected connection details — credentials that appear nowhere in the repo or the portal forms:

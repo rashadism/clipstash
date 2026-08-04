@@ -42,7 +42,7 @@ func main() {
 	mux.HandleFunc("GET /api/clips", func(w http.ResponseWriter, r *http.Request) {
 		rows, err := db.Query(`SELECT g.id, g.title, g.description, g.created_at, count(f.id)
 			FROM clips g LEFT JOIN files f ON f.clip_id = g.id
-			GROUP BY g.id ORDER BY g.created_at DESC`)
+			GROUP BY g.id ORDER BY g.created_at DESC, g.id DESC`)
 		if err != nil {
 			httpError(w, err)
 			return

@@ -8,8 +8,4 @@ endpoints:
     port: 8080
     visibility:
       - external
-dependencies:
-  resources:
-    - ref: clipstash-postgres
-      envBindings:
-        url: DATABASE_URL
+# database dependency intentionally omitted — wired live in the portal

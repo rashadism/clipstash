@@ -65,7 +65,16 @@ const list = document.getElementById('list'), view = document.getElementById('vi
 let current = null;
 
 async function load(selectId) {
-  const clips = await (await fetch('api/clips')).json();
+  let clips;
+  try {
+    const res = await fetch('api/clips');
+    if (!res.ok) throw new Error(await res.text());
+    clips = await res.json();
+  } catch (e) {
+    list.innerHTML = '';
+    view.innerHTML = '<div class="empty">🔌 No database connected yet.<br>Create the Postgres resource, wire the dependency, and redeploy.</div>';
+    return;
+  }
   list.innerHTML = '';
   for (const g of clips) {
     const d = document.createElement('div');
